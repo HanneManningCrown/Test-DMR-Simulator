@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DualMode Warehouse — Third-Person Operator View</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #10171d;
+      color: #e7edf1;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 42% 0%, rgba(52, 78, 91, .3), transparent 50%),
+        #10171d;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 22px 26px 26px;
+      gap: 18px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .eyebrow {
+      color: #98aab5;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 5px 0 0;
+      font-size: clamp(20px, 2vw, 27px);
+      letter-spacing: -.035em;
+      font-weight: 650;
+    }
+
+    .mode-badge {
+      border: 1px solid #53616a;
+      border-radius: 999px;
+      color: #c6d0d5;
+      padding: 8px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .09em;
+      white-space: nowrap;
+    }
+
+    .workspace {
+      flex: 0 0 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 294px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .scene,
+    .interface {
+      border: 1px solid #35424a;
+      border-radius: 15px;
+      overflow: hidden;
+      background: #1a242b;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, .24);
+    }
+
+    .scene {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-width: 0;
+      aspect-ratio: 1.6;
+      overflow: hidden;
+      touch-action: none;
+      background:
+        linear-gradient(135deg, rgba(234, 239, 238, .03), transparent 45%),
+        #222e35;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      outline: none;
+    }
+
+    canvas:active { cursor: grabbing; }
+
+    .control-hud {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border: 1px solid rgba(255,255,255,.32);
+      border-radius: 9px;
+      padding: 9px 11px;
+      background: rgba(25, 37, 43, .78);
+      color: #eef3f2;
+      font-size: 10px;
+      letter-spacing: .025em;
+      pointer-events: none;
+      backdrop-filter: blur(7px);
+    }
+
+    .control-hud strong {
+      color: #f0bc52;
+      font-size: 9px;
+      letter-spacing: .09em;
+    }
+
+    .reticle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      color: rgba(255,255,255,.82);
+      font-size: 24px;
+      line-height: 1;
+      text-shadow: 0 1px 5px rgba(0,0,0,.7);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .scene-caption {
+      position: absolute;
+      left: 18px;
+      bottom: 15px;
+      color: #edf2f2;
+      font-size: 11px;
+      letter-spacing: .025em;
+      pointer-events: none;
+      text-shadow: 0 1px 4px rgba(0,0,0,.7);
+    }
+
+    .interface {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .panel-heading h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 650;
+    }
+
+    .static-pill {
+      border-radius: 999px;
+      padding: 5px 8px;
+      background: #323f47;
+      color: #b8c5cb;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: .08em;
+    }
+
+    .card {
+      border: 1px solid #3b4850;
+      border-radius: 11px;
+      padding: 13px;
+      background: #202b32;
+    }
+
+    .card-label {
+      color: #9cabb2;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .truck-title {
+      display: flex;
+      justify-content: space-between;
+      margin: 10px 0 12px;
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .state {
+      color: #b8c5cb;
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    .data-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 7px 0;
+      border-top: 1px solid rgba(164, 180, 188, .12);
+      color: #afbdc4;
+      font-size: 11px;
+    }
+
+    .data-row strong {
+      color: #e1e8eb;
+      font-weight: 550;
+      text-align: right;
+    }
+
+    .note {
+      color: #aab8bf;
+      font-size: 11px;
+      line-height: 1.55;
+      margin: 10px 0 0;
+    }
+
+    .sound-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .sound-list span {
+      border: 1px solid #46535b;
+      border-radius: 6px;
+      color: #b9c5ca;
+      padding: 5px 7px;
+      font-size: 9px;
+    }
+
+    .footnote {
+      color: #84949c;
+      font-size: 10px;
+      line-height: 1.5;
+      margin-top: auto;
+    }
+
+    @media (max-width: 1050px) {
+      .workspace { grid-template-columns: minmax(0, 1fr) 260px; }
+      .app { padding: 16px; }
+    }
+
+    @media (max-width: 820px) {
+      .workspace { grid-template-columns: 1fr; }
+      .scene { width: 100%; }
+      .interface {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      .panel-heading,
+      .footnote { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 560px) {
+      .interface { grid-template-columns: 1fr; }
+      .panel-heading,
+      .footnote { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <div class="eyebrow">DualMode Kollmorgen · Simulator concept</div>
+        <h1>Warehouse environment</h1>
+      </div>
+      <div class="mode-badge">THIRD-PERSON · MOVEMENT TEST</div>
+    </header>
+
+    <div class="workspace">
+      <section class="scene" aria-label="Third-person 3D warehouse view">
+        <canvas id="warehouse" width="1440" height="900" tabindex="0" aria-label="Warehouse. Use W A S D to move the operator and drag to orbit the view."></canvas>
+        <div class="control-hud"><strong>OPERATOR VIEW</strong><span>W A S D · move</span><span>Drag · orbit</span></div>
+        <div class="reticle" aria-hidden="true">·</div>
+        <div class="scene-caption">Third-person follow view · the specialist walks with you</div>
+      </section>
+
+      <aside class="interface" aria-label="Static interface mockup">
+        <div class="panel-heading">
+          <h2>Specialist view</h2>
+          <span class="static-pill">PREVIEW</span>
+        </div>
+
+        <section class="card">
+          <div class="card-label">Truck status · example</div>
+          <div class="truck-title"><span>DMR-01</span><span class="state">AUTO · WORKING</span></div>
+          <div class="data-row"><span>Activity</span><strong>Pick from Level 3</strong></div>
+          <div class="data-row"><span>Load</span><strong>On forks</strong></div>
+          <div class="data-row"><span>Position</span><strong>Zone 5</strong></div>
+        </section>
+
+        <section class="card">
+          <div class="card-label">Truck status · example</div>
+          <div class="truck-title"><span>DMR-02</span><span class="state">CHARGING</span></div>
+          <div class="data-row"><span>Activity</span><strong>At charge bay</strong></div>
+          <div class="data-row"><span>Forks</span><strong>Lowered · empty</strong></div>
+          <div class="data-row"><span>Event</span><strong>None shown</strong></div>
+        </section>
+
+        <section class="card">
+          <div class="card-label">Simulation scope</div>
+          <p class="note">Control the visible operator with WASD; drag to orbit the high-angle follow camera. Trucks, loads, statuses, and audio remain static examples.</p>
+          <div class="sound-list">
+            <span>8 warehouse zones</span>
+            <span>3 rack levels</span>
+            <span>2 lift trucks</span>
+          </div>
+        </section>
+
+        <p class="footnote">The operator is visible and controllable. This is a visual prototype; truck behavior, load handling, and sound cues are not implemented.</p>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("warehouse");
+    const gl = canvas.getContext("webgl", { antialias: true });
+    if (!gl) {
+      document.querySelector(".scene-caption").textContent = "This browser does not support the 3D view.";
+      throw new Error("WebGL is unavailable; the third-person warehouse cannot be rendered.");
+    }
+
+    const vertexShaderSource = `
+      attribute vec3 aPosition;
+      attribute vec3 aColor;
+      uniform mat4 uViewProjection;
+      uniform mat4 uModel;
+      varying vec3 vColor;
+      void main() {
+        gl_Position = uViewProjection * uModel * vec4(aPosition, 1.0);
+        vColor = aColor;
+      }
+    `;
+    const fragmentShaderSource = `
+      precision mediump float;
+      varying vec3 vColor;
+      void main() {
+        gl_FragColor = vec4(vColor, 1.0);
+      }
+    `;
+
+    function compileShader(type, source) {
+      const shader = gl.createShader(type);
+      if (!shader) throw new Error("Unable to create a WebGL shader.");
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        const message = gl.getShaderInfoLog(shader);
+        gl.deleteShader(shader);
+        throw new Error(`WebGL shader compilation failed: ${message}`);
+      }
+      return shader;
+    }
+
+    const program = gl.createProgram();
+    if (!program) throw new Error("Unable to create the WebGL rendering program.");
+    gl.attachShader(program, compileShader(gl.VERTEX_SHADER, vertexShaderSource));
+    gl.attachShader(program, compileShader(gl.FRAGMENT_SHADER, fragmentShaderSource));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(`WebGL program linking failed: ${gl.getProgramInfoLog(program)}`);
+    }
+
+    const positions = [];
+    const colors = [];
+    const operatorPositions = [];
+    const operatorColors = [];
+    const LOAD = { width: .58, height: .62, depth: .68, palletWidth: .67, palletHeight: .1, palletDepth: .78 };
+    const RACK_WIDTH = .3;
+    const RACK_AISLE_WIDTH = LOAD.palletWidth * 4;
+    const RACK_ROW_SPACING = RACK_AISLE_WIDTH + LOAD.palletWidth;
+    const RACK_OFFSET = RACK_ROW_SPACING / 2;
+    const ZONE_SPACING = RACK_ROW_SPACING * 2 + LOAD.palletWidth * 2;
+    const ZONE_CENTERS = Array.from({ length: 8 }, (_, index) => 5.05 + index * ZONE_SPACING);
+    const FLOOR_MIN_X = -7.5;
+    const FLOOR_MAX_X = ZONE_CENTERS[7] + RACK_OFFSET + LOAD.palletWidth + RACK_WIDTH + 1.5;
+    const TRUCK_LOWERED_HEIGHT = .38 + 1.9;
+    const OPERATOR_BASE_HEIGHT = 2.31;
+    const OPERATOR_SCALE = TRUCK_LOWERED_HEIGHT * .75 / OPERATOR_BASE_HEIGHT;
+    const hexColor = (hex, shade = 1) => {
+      const value = Number.parseInt(hex.slice(1), 16);
+      return [
+        Math.min(1, ((value >> 16) & 255) / 255 * shade),
+        Math.min(1, ((value >> 8) & 255) / 255 * shade),
+        Math.min(1, (value & 255) / 255 * shade)
+      ];
+    };
+
+    function face(targetPositions, targetColors, a, b, c, d, color, shade = 1) {
+      const rgb = hexColor(color, shade);
+      for (const point of [a, b, c, a, c, d]) {
+        targetPositions.push(...point);
+        targetColors.push(...rgb);
+      }
+    }
+
+    function addBoxTo(targetPositions, targetColors, x, y, z, w, h, d, color) {
+      const x0 = x, x1 = x + w, y0 = y, y1 = y + h, z0 = z, z1 = z + d;
+      face(targetPositions,targetColors,[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],color,.72);
+      face(targetPositions,targetColors,[x0,y0,z1],[x0,y1,z1],[x1,y1,z1],[x1,y0,z1],color,.82);
+      face(targetPositions,targetColors,[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],color,.9);
+      face(targetPositions,targetColors,[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1],color,.78);
+      face(targetPositions,targetColors,[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1],color,1);
+      face(targetPositions,targetColors,[x0,y0,z0],[x0,y0,z1],[x1,y0,z1],[x1,y0,z0],color,.65);
+    }
+
+    function addBox(x, y, z, w, h, d, color) {
+      addBoxTo(positions, colors, x, y, z, w, h, d, color);
+    }
+
+    function addEllipsoidTo(targetPositions, targetColors, center, radii, color, axes = [[1,0,0],[0,1,0],[0,0,1]]) {
+      const rings = 12;
+      const slices = 20;
+      const point = (theta, phi) => {
+        const unit = [Math.sin(theta) * Math.cos(phi), Math.cos(theta), Math.sin(theta) * Math.sin(phi)];
+        return center.map((value, index) =>
+          value +
+          axes[0][index] * radii[0] * unit[0] +
+          axes[1][index] * radii[1] * unit[1] +
+          axes[2][index] * radii[2] * unit[2]
+        );
+      };
+      for (let ring = 0; ring < rings; ring++) {
+        const theta0 = Math.PI * ring / rings;
+        const theta1 = Math.PI * (ring + 1) / rings;
+        const shade = .8 + .2 * Math.max(0, Math.cos((theta0 + theta1) / 2));
+        for (let slice = 0; slice < slices; slice++) {
+          const phi0 = Math.PI * 2 * slice / slices;
+          const phi1 = Math.PI * 2 * (slice + 1) / slices;
+          face(targetPositions, targetColors,
+            point(theta0, phi0), point(theta1, phi0),
+            point(theta1, phi1), point(theta0, phi1),
+            color, shade
+          );
+        }
+      }
+    }
+
+    function addLimbTo(targetPositions, targetColors, start, end, radius, color) {
+      const direction = normalize(end.map((value, index) => value - start[index]));
+      const reference = Math.abs(direction[1]) < .9 ? [0, 1, 0] : [1, 0, 0];
+      const side = normalize(cross(direction, reference));
+      const otherSide = cross(direction, side);
+      const length = Math.hypot(...end.map((value, index) => value - start[index]));
+      const center = start.map((value, index) => (value + end[index]) / 2);
+      addEllipsoidTo(targetPositions, targetColors, center, [radius, radius, length / 2 + radius], color, [side, otherSide, direction]);
+    }
+
+    function buildRackBank(x, startZ, endZ, zoneIndex, bankSide) {
+      const rackWidth = RACK_WIDTH;
+      const bays = 5;
+      const step = (endZ - startZ) / bays;
+      const depthDirection = bankSide ? 1 : -1;
+      const rowX = [x, x + depthDirection * LOAD.palletWidth];
+      const frameX = Math.min(...rowX);
+      const frameWidth = rackWidth + LOAD.palletWidth;
+      for (const supportX of rowX) {
+        for (let bay = 0; bay <= bays; bay++) {
+          addBox(supportX, 0, startZ + bay * step - .07, rackWidth, 3.55, .14, "#52616a");
+        }
+      }
+      for (let level = 1; level <= 3; level++) {
+        const shelfY = level * 1.02 - .12;
+        addBox(frameX - .08, shelfY, startZ, frameWidth + .16, .12, endZ - startZ, "#819198");
+        for (const supportX of rowX) {
+          addBox(supportX + .1, shelfY + .025, startZ, .08, .045, endZ - startZ, "#64777e");
+        }
+      }
+      for (let bay = 0; bay < bays; bay++) {
+        for (let level = 0; level < 3; level++) {
+          for (let depth = 0; depth < rowX.length; depth++) {
+            const occupied = ((zoneIndex * 3 + bay * 2 + level + bankSide + depth) % 5) !== 1;
+            if (!occupied) continue;
+            const palletX = rowX[depth] + (rackWidth - LOAD.palletWidth) / 2;
+            const palletZ = startZ + bay * step + (step - LOAD.palletDepth) / 2;
+            const levelY = level * 1.02;
+            const loadX = palletX + (LOAD.palletWidth - LOAD.width) / 2;
+            const loadZ = palletZ + (LOAD.palletDepth - LOAD.depth) / 2;
+            const carton = (zoneIndex + bay + level + depth) % 2 ? "#bd986b" : "#c9a477";
+            addBox(palletX, levelY, palletZ, LOAD.palletWidth, LOAD.palletHeight, LOAD.palletDepth, "#8d704f");
+            addBox(loadX, levelY + LOAD.palletHeight, loadZ, LOAD.width, LOAD.height, LOAD.depth, carton);
+          }
+        }
+      }
+    }
+
+    function buildTruck(x, z, { raised, loaded, charging }) {
+      const mastHeight = raised ? 3.35 : 1.9;
+      const forkY = raised ? 2.75 : .2;
+      for (const dx of [-.3, .3]) {
+        for (const dz of [-.36, .36]) addBox(x + dx - .09, .04, z + dz - .1, .18, .24, .2, "#2c3438");
+      }
+      addBox(x - .34, .23, z - .53, .68, .47, 1.02, charging ? "#9aa7aa" : "#89979b");
+      addBox(x - .25, .7, z - .32, .48, .77, .57, "#a9b5b6");
+      addBox(x - .18, 1.47, z - .39, .66, .09, .76, "#53636a");
+      const mastX = x + .33;
+      addBox(mastX, .38, z - .14, .16, mastHeight, .28, "#46565d");
+      addBox(mastX + .16, .52, z - .1, .09, Math.max(.55, mastHeight - .22), .2, "#bac4c4");
+      for (const dx of [-.24, .24]) {
+        for (const dz of [-.24, .24]) addBox(x + dx - .035, 1.47, z + dz - .035, .12, .15, .12, "#e65b50");
+      }
+      addBox(mastX + .08, forkY, z - .3, .91, .09, .08, "#333c40");
+      addBox(mastX + .08, forkY, z + .2, .91, .09, .08, "#333c40");
+      if (loaded) {
+        const palletX = mastX + .42;
+        const palletZ = z - LOAD.palletDepth / 2;
+        const loadX = palletX + (LOAD.palletWidth - LOAD.width) / 2;
+        const loadZ = palletZ + (LOAD.palletDepth - LOAD.depth) / 2;
+        addBox(palletX, forkY + .06, palletZ, LOAD.palletWidth, LOAD.palletHeight, LOAD.palletDepth, "#8d704f");
+        addBox(loadX, forkY + .06 + LOAD.palletHeight, loadZ, LOAD.width, LOAD.height, LOAD.depth, "#b98755");
+      }
+    }
+
+    function buildOperator(walkPhase = 0, walking = false) {
+      operatorPositions.length = 0;
+      operatorColors.length = 0;
+      const swing = walking ? Math.sin(walkPhase) * .22 : 0;
+      const bodyColor = "#eaf58a";
+
+      addEllipsoidTo(operatorPositions, operatorColors, [0, .98, 0], [.31, .43, .27], bodyColor);
+      addEllipsoidTo(operatorPositions, operatorColors, [0, 1.59, .015], [.44, .42, .4], bodyColor);
+
+      const leftHand = [-.34, .49, -swing * .55];
+      const rightHand = [.34, .49, swing * .55];
+      addLimbTo(operatorPositions, operatorColors, [-.23, 1.15, 0], leftHand, .11, bodyColor);
+      addLimbTo(operatorPositions, operatorColors, [.23, 1.15, 0], rightHand, .11, bodyColor);
+      addEllipsoidTo(operatorPositions, operatorColors, leftHand, [.12, .13, .12], bodyColor);
+      addEllipsoidTo(operatorPositions, operatorColors, rightHand, [.12, .13, .12], bodyColor);
+
+      const leftFoot = [-.17, .12, swing];
+      const rightFoot = [.17, .12, -swing];
+      addLimbTo(operatorPositions, operatorColors, [-.14, .62, 0], leftFoot, .12, bodyColor);
+      addLimbTo(operatorPositions, operatorColors, [.14, .62, 0], rightFoot, .12, bodyColor);
+      addEllipsoidTo(operatorPositions, operatorColors, [-.17, .12, swing + .1], [.15, .09, .21], bodyColor);
+      addEllipsoidTo(operatorPositions, operatorColors, [.17, .12, -swing + .1], [.15, .09, .21], bodyColor);
+
+      addEllipsoidTo(operatorPositions, operatorColors, [0, 1.99, -.02], [.44, .075, .43], "#5c9146");
+      addEllipsoidTo(operatorPositions, operatorColors, [0, 2.08, -.055], [.38, .22, .34], "#83b95f");
+      addBoxTo(operatorPositions, operatorColors, -.11, 2.285, -.09, .22, .025, .09, "#35643a");
+      addBoxTo(operatorPositions, operatorColors, -.035, 2.285, -.165, .07, .025, .24, "#35643a");
+
+      for (const eyeX of [-.15, .15]) {
+        addEllipsoidTo(operatorPositions, operatorColors, [eyeX, 1.67, .37], [.045, .06, .035], "#1d2b1d");
+      }
+      addEllipsoidTo(operatorPositions, operatorColors, [0, 1.54, .405], [.1, .025, .02], "#4f7044");
+    }
+
+    function buildScene() {
+      addBox(FLOOR_MIN_X, -.12, 0, FLOOR_MAX_X - FLOOR_MIN_X, .12, 18, "#d4dddc");
+      for (let x = -6; x <= FLOOR_MAX_X; x += 2) addBox(x, .005, 0, .018, .012, 18, "#c2cdcc");
+      for (let z = 0; z <= 18; z += 2) addBox(FLOOR_MIN_X, .005, z, FLOOR_MAX_X - FLOOR_MIN_X, .012, .018, "#c2cdcc");
+
+      addBox(-2.7, .01, 12.1, 3.55, .035, 5.35, "#e3bb59");
+      for (let bay = 0; bay < 4; bay++) {
+        const z = 12.45 + bay * 1.2;
+        addBox(-2.39, .05, z, 2.85, .018, .92, "#edc86f");
+        addBox(-2.23, .07, z + .12, 2.5, .018, .035, "#d5a840");
+        addBox(-2.23, .07, z + .8, 2.5, .018, .035, "#d5a840");
+      }
+
+      addBox(-6.5, .02, .35, 3.35, .02, 5.2, "#bdc9ca");
+      for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < 4; col++) {
+          addBox(-6.3 + col * .76, .05, .55 + row * .92, .61, .015, .68, "#e5ebea");
+        }
+      }
+
+      ZONE_CENTERS.forEach((center, index) => {
+        buildRackBank(center - RACK_OFFSET, 3.1, 14.6, index, 0);
+        buildRackBank(center + RACK_OFFSET, 3.1, 14.6, index, 1);
+        const slotWidth = LOAD.palletWidth;
+        const gap = .08;
+        const firstX = center - (slotWidth * 4 + gap * 3) / 2;
+        for (let slot = 0; slot < 4; slot++) {
+          const x = firstX + slot * (slotWidth + gap);
+          const filled = slot < 3 && (index % 3 !== 2 || slot !== 2);
+          addBox(x, .025, 15.2, slotWidth, .02, LOAD.palletDepth, filled ? "#c4cbd0" : "#edf0ed");
+          if (filled) {
+            const loadX = x + (LOAD.palletWidth - LOAD.width) / 2;
+            const loadZ = 15.2 + (LOAD.palletDepth - LOAD.depth) / 2;
+            addBox(x, .045, 15.2, LOAD.palletWidth, LOAD.palletHeight, LOAD.palletDepth, "#8d704f");
+            addBox(loadX, .045 + LOAD.palletHeight, loadZ, LOAD.width, LOAD.height, LOAD.depth, "#b99771");
+          }
+        }
+      });
+
+      buildTruck(ZONE_CENTERS[4], 13.8, { raised: true, loaded: true, charging: false });
+      buildTruck(-.82, 14.95, { raised: false, loaded: false, charging: true });
+    }
+
+    function normalize(vector) {
+      const length = Math.hypot(...vector) || 1;
+      return vector.map(value => value / length);
+    }
+
+    function cross(a, b) {
+      return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    }
+
+    function dot(a, b) {
+      return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    function lookAt(eye, target) {
+      const z = normalize([eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]]);
+      const x = normalize(cross([0, 1, 0], z));
+      const y = cross(z, x);
+      return new Float32Array([
+        x[0], y[0], z[0], 0, x[1], y[1], z[1], 0,
+        x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1
+      ]);
+    }
+
+    function perspective(fov, aspect, near, far) {
+      const f = 1 / Math.tan(fov / 2);
+      const range = 1 / (near - far);
+      return new Float32Array([
+        f / aspect, 0, 0, 0, 0, f, 0, 0,
+        0, 0, (far + near) * range, -1,
+        0, 0, 2 * far * near * range, 0
+      ]);
+    }
+
+    function multiply(a, b) {
+      const result = new Float32Array(16);
+      for (let column = 0; column < 4; column++) {
+        for (let row = 0; row < 4; row++) {
+          result[column * 4 + row] =
+            a[row] * b[column * 4] +
+            a[4 + row] * b[column * 4 + 1] +
+            a[8 + row] * b[column * 4 + 2] +
+            a[12 + row] * b[column * 4 + 3];
+        }
+      }
+      return result;
+    }
+
+    const positionBuffer = gl.createBuffer();
+    const colorBuffer = gl.createBuffer();
+    const operatorPositionBuffer = gl.createBuffer();
+    const operatorColorBuffer = gl.createBuffer();
+    if (!positionBuffer || !colorBuffer || !operatorPositionBuffer || !operatorColorBuffer) {
+      throw new Error("Unable to create warehouse geometry buffers.");
+    }
+    buildScene();
+    buildOperator();
+    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, colorBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(colors), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, operatorPositionBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(operatorPositions), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, operatorColorBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(operatorColors), gl.STATIC_DRAW);
+
+    const positionLocation = gl.getAttribLocation(program, "aPosition");
+    const colorLocation = gl.getAttribLocation(program, "aColor");
+    const matrixLocation = gl.getUniformLocation(program, "uViewProjection");
+    const modelLocation = gl.getUniformLocation(program, "uModel");
+    gl.useProgram(program);
+    gl.enableVertexAttribArray(positionLocation);
+    gl.enableVertexAttribArray(colorLocation);
+    gl.enable(gl.DEPTH_TEST);
+    gl.clearColor(.78, .83, .83, 1);
+
+    const operator = { x: ZONE_CENTERS[0], z: 8, yaw: 0 };
+    const orbit = { yaw: 0, pitch: .62, distance: 6.8 };
+    const keys = new Set();
+    let walkPhase = 0;
+    let walking = false;
+
+    function collides(x, z) {
+      if (x < FLOOR_MIN_X + .3 || x > FLOOR_MAX_X - .3 || z < .25 || z > 17.75) return true;
+      for (const center of ZONE_CENTERS) {
+        for (const bankSide of [0, 1]) {
+          const rackX = center + (bankSide ? RACK_OFFSET : -RACK_OFFSET);
+          const depthDirection = bankSide ? 1 : -1;
+          for (const row of [rackX, rackX + depthDirection * LOAD.palletWidth]) {
+            if (x > row - .53 && x < row + .83 && z > 3 && z < 14.72) return true;
+          }
+        }
+      }
+      for (const [truckX, truckZ] of [[ZONE_CENTERS[4], 13.8], [-.82, 14.95]]) {
+        if (Math.abs(x - truckX) < .75 && Math.abs(z - truckZ) < .8) return true;
+      }
+      return false;
+    }
+
+    function resize() {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
+      const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      gl.viewport(0, 0, width, height);
+    }
+
+    function update(delta) {
+      const forward = [Math.sin(orbit.yaw), Math.cos(orbit.yaw)];
+      const right = [Math.cos(orbit.yaw), -Math.sin(orbit.yaw)];
+      let moveX = 0;
+      let moveZ = 0;
+      if (keys.has("KeyW")) { moveX += forward[0]; moveZ += forward[1]; }
+      if (keys.has("KeyS")) { moveX -= forward[0]; moveZ -= forward[1]; }
+      if (keys.has("KeyD")) { moveX += right[0]; moveZ += right[1]; }
+      if (keys.has("KeyA")) { moveX -= right[0]; moveZ -= right[1]; }
+      const magnitude = Math.hypot(moveX, moveZ);
+      if (!magnitude) {
+        walking = false;
+        return;
+      }
+      const distance = Math.min(delta, .05) * 3.1 / magnitude;
+      const previousX = operator.x;
+      const previousZ = operator.z;
+      const nextX = operator.x + moveX * distance;
+      const nextZ = operator.z + moveZ * distance;
+      if (!collides(nextX, operator.z)) operator.x = nextX;
+      if (!collides(operator.x, nextZ)) operator.z = nextZ;
+      walking = operator.x !== previousX || operator.z !== previousZ;
+      if (walking) {
+        operator.yaw = Math.atan2(moveX, moveZ);
+        walkPhase += Math.min(delta, .05) * 9;
+      }
+    }
+
+    let dragging = false;
+    let lastPointerX = 0;
+    let lastPointerY = 0;
+    canvas.addEventListener("pointerdown", event => {
+      dragging = true;
+      lastPointerX = event.clientX;
+      lastPointerY = event.clientY;
+      canvas.setPointerCapture(event.pointerId);
+      canvas.focus();
+    });
+    canvas.addEventListener("pointermove", event => {
+      if (!dragging) return;
+      orbit.yaw -= (event.clientX - lastPointerX) * .004;
+      orbit.pitch = Math.max(.35, Math.min(1.05, orbit.pitch + (event.clientY - lastPointerY) * .003));
+      lastPointerX = event.clientX;
+      lastPointerY = event.clientY;
+    });
+    canvas.addEventListener("pointerup", () => { dragging = false; });
+    canvas.addEventListener("pointercancel", () => { dragging = false; });
+    window.addEventListener("keydown", event => {
+      if (["KeyW", "KeyA", "KeyS", "KeyD"].includes(event.code)) {
+        keys.add(event.code);
+        event.preventDefault();
+      }
+    });
+    window.addEventListener("keyup", event => keys.delete(event.code));
+    window.addEventListener("blur", () => keys.clear());
+    window.addEventListener("resize", resize);
+    resize();
+
+    let previousFrame = 0;
+    function render(time) {
+      const delta = previousFrame ? (time - previousFrame) / 1000 : 0;
+      previousFrame = time;
+      update(delta);
+      resize();
+      buildOperator(walkPhase, walking);
+      const target = [operator.x, .92 * OPERATOR_SCALE, operator.z];
+      const horizontalDistance = orbit.distance * Math.cos(orbit.pitch);
+      const eye = [
+        operator.x - Math.sin(orbit.yaw) * horizontalDistance,
+        target[1] + orbit.distance * Math.sin(orbit.pitch),
+        operator.z - Math.cos(orbit.yaw) * horizontalDistance
+      ];
+      const projection = perspective(Math.PI / 3, canvas.width / canvas.height, .08, 100);
+      const viewProjection = multiply(projection, lookAt(eye, target));
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniformMatrix4fv(matrixLocation, false, viewProjection);
+
+      const identity = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+      gl.uniformMatrix4fv(modelLocation, false, identity);
+      gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+      gl.vertexAttribPointer(positionLocation, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, colorBuffer);
+      gl.vertexAttribPointer(colorLocation, 3, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, positions.length / 3);
+
+      const cosine = Math.cos(operator.yaw);
+      const sine = Math.sin(operator.yaw);
+      const operatorModel = new Float32Array([
+        cosine * OPERATOR_SCALE, 0, -sine * OPERATOR_SCALE, 0,
+        0, OPERATOR_SCALE, 0, 0,
+        sine * OPERATOR_SCALE, 0, cosine * OPERATOR_SCALE, 0,
+        operator.x, 0, operator.z, 1
+      ]);
+      gl.uniformMatrix4fv(modelLocation, false, operatorModel);
+      gl.bindBuffer(gl.ARRAY_BUFFER, operatorPositionBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(operatorPositions), gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(positionLocation, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, operatorColorBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(operatorColors), gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(colorLocation, 3, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, operatorPositions.length / 3);
+      requestAnimationFrame(render);
+    }
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
