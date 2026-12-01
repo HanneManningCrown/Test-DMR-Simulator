@@ -129,6 +129,27 @@
       letter-spacing: .09em;
     }
 
+    .interaction-chip {
+      position: absolute;
+      z-index: 1;
+      bottom: 46px;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 1px solid rgba(255,255,255,.4);
+      border-radius: 999px;
+      padding: 10px 15px;
+      background: rgba(25, 37, 43, .9);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 650;
+      letter-spacing: .02em;
+      white-space: nowrap;
+      pointer-events: none;
+      box-shadow: 0 4px 16px rgba(0,0,0,.28);
+    }
+
+    .interaction-chip[hidden] { display: none; }
+
     .reticle {
       position: absolute;
       top: 50%;
@@ -291,13 +312,14 @@
 
     <div class="workspace">
       <section class="scene" aria-label="Third-person 3D warehouse view">
-        <canvas id="warehouse" width="1440" height="900" tabindex="0" aria-label="Warehouse. Use W A S D to move the operator and drag to orbit the view."></canvas>
-        <div class="control-hud"><strong>OPERATOR VIEW</strong><span>W A S D · move</span><span>Drag · orbit</span></div>
+        <canvas id="warehouse" width="1440" height="900" tabindex="0" aria-label="Warehouse. Use W A S D to move the operator. Near the charging truck, press P to unplug and O to operate. While driving, W and S drive and A and D steer. Drag to orbit the view."></canvas>
+        <div class="control-hud"><strong id="control-mode">OPERATOR VIEW</strong><span id="drive-controls">W A S D · move</span><span id="orbit-control">Drag · orbit</span></div>
+        <div class="interaction-chip" id="interaction-chip" role="status" aria-live="polite" hidden></div>
         <div class="reticle" aria-hidden="true">·</div>
-        <div class="scene-caption">Third-person follow view · the specialist walks with you</div>
+        <div class="scene-caption" id="scene-caption">Third-person follow view · the specialist walks with you</div>
       </section>
 
-      <aside class="interface" aria-label="Static interface mockup">
+      <aside class="interface" aria-label="Truck status and simulation controls">
         <div class="panel-heading">
           <h2>Specialist view</h2>
           <span class="static-pill">PREVIEW</span>
@@ -313,15 +335,15 @@
 
         <section class="card">
           <div class="card-label">Truck status · example</div>
-          <div class="truck-title"><span>DMR-02</span><span class="state">CHARGING</span></div>
-          <div class="data-row"><span>Activity</span><strong>At charge bay</strong></div>
+          <div class="truck-title"><span>DMR-02</span><span class="state" id="truck-02-state">CHARGING</span></div>
+          <div class="data-row"><span>Activity</span><strong id="truck-02-activity">At charge bay</strong></div>
           <div class="data-row"><span>Forks</span><strong>Lowered · empty</strong></div>
           <div class="data-row"><span>Event</span><strong>None shown</strong></div>
         </section>
 
         <section class="card">
           <div class="card-label">Simulation scope</div>
-          <p class="note">Control the visible operator with WASD; drag to orbit the high-angle follow camera. Trucks, loads, statuses, and audio remain static examples.</p>
+          <p class="note">Walk with WASD, then press P to unplug and O to operate the nearby truck. While driving, W/S move and A/D steer; drag to orbit the follow camera.</p>
           <div class="sound-list">
             <span>8 warehouse zones</span>
             <span>3 rack levels</span>
@@ -329,7 +351,7 @@
           </div>
         </section>
 
-        <p class="footnote">The operator is visible and controllable. This is a visual prototype; truck behavior, load handling, and sound cues are not implemented.</p>
+        <p class="footnote">The operator can enter and drive DMR-02. Automated truck behavior, load handling, and sound cues are not implemented.</p>
       </aside>
     </div>
   </main>
@@ -387,6 +409,8 @@
     const colors = [];
     const operatorPositions = [];
     const operatorColors = [];
+    const vehiclePositions = [];
+    const vehicleColors = [];
     const LOAD = { width: .58, height: .62, depth: .68, palletWidth: .67, palletHeight: .1, palletDepth: .78 };
     const RACK_WIDTH = .3;
     const RACK_AISLE_WIDTH = LOAD.palletWidth * 4;
@@ -399,6 +423,7 @@
     const TRUCK_LOWERED_HEIGHT = .38 + 1.9;
     const OPERATOR_BASE_HEIGHT = 2.31;
     const OPERATOR_SCALE = TRUCK_LOWERED_HEIGHT * .75 / OPERATOR_BASE_HEIGHT;
+    const vehicle = { x: -.82, z: 14.95, yaw: -Math.PI / 2, plugged: true, operating: false };
     const hexColor = (hex, shade = 1) => {
       const value = Number.parseInt(hex.slice(1), 16);
       return [
@@ -506,30 +531,30 @@
       }
     }
 
-    function buildTruck(x, z, { raised, loaded, charging }) {
+    function buildTruck(x, z, { raised, loaded, charging }, drawBox = addBox) {
       const mastHeight = raised ? 3.35 : 1.9;
       const forkY = raised ? 2.75 : .2;
       for (const dx of [-.3, .3]) {
-        for (const dz of [-.36, .36]) addBox(x + dx - .09, .04, z + dz - .1, .18, .24, .2, "#2c3438");
+        for (const dz of [-.36, .36]) drawBox(x + dx - .09, .04, z + dz - .1, .18, .24, .2, "#2c3438");
       }
-      addBox(x - .34, .23, z - .53, .68, .47, 1.02, charging ? "#9aa7aa" : "#89979b");
-      addBox(x - .25, .7, z - .32, .48, .77, .57, "#a9b5b6");
-      addBox(x - .18, 1.47, z - .39, .66, .09, .76, "#53636a");
+      drawBox(x - .34, .23, z - .53, .68, .47, 1.02, charging ? "#9aa7aa" : "#89979b");
+      drawBox(x - .25, .7, z - .32, .48, .77, .57, "#a9b5b6");
+      drawBox(x - .18, 1.47, z - .39, .66, .09, .76, "#53636a");
       const mastX = x + .33;
-      addBox(mastX, .38, z - .14, .16, mastHeight, .28, "#46565d");
-      addBox(mastX + .16, .52, z - .1, .09, Math.max(.55, mastHeight - .22), .2, "#bac4c4");
+      drawBox(mastX, .38, z - .14, .16, mastHeight, .28, "#46565d");
+      drawBox(mastX + .16, .52, z - .1, .09, Math.max(.55, mastHeight - .22), .2, "#bac4c4");
       for (const dx of [-.24, .24]) {
-        for (const dz of [-.24, .24]) addBox(x + dx - .035, 1.47, z + dz - .035, .12, .15, .12, "#e65b50");
+        for (const dz of [-.24, .24]) drawBox(x + dx - .035, 1.47, z + dz - .035, .12, .15, .12, "#e65b50");
       }
-      addBox(mastX + .08, forkY, z - .3, .91, .09, .08, "#333c40");
-      addBox(mastX + .08, forkY, z + .2, .91, .09, .08, "#333c40");
+      drawBox(mastX + .08, forkY, z - .3, .91, .09, .08, "#333c40");
+      drawBox(mastX + .08, forkY, z + .2, .91, .09, .08, "#333c40");
       if (loaded) {
         const palletX = mastX + .42;
         const palletZ = z - LOAD.palletDepth / 2;
         const loadX = palletX + (LOAD.palletWidth - LOAD.width) / 2;
         const loadZ = palletZ + (LOAD.palletDepth - LOAD.depth) / 2;
-        addBox(palletX, forkY + .06, palletZ, LOAD.palletWidth, LOAD.palletHeight, LOAD.palletDepth, "#8d704f");
-        addBox(loadX, forkY + .06 + LOAD.palletHeight, loadZ, LOAD.width, LOAD.height, LOAD.depth, "#b98755");
+        drawBox(palletX, forkY + .06, palletZ, LOAD.palletWidth, LOAD.palletHeight, LOAD.palletDepth, "#8d704f");
+        drawBox(loadX, forkY + .06 + LOAD.palletHeight, loadZ, LOAD.width, LOAD.height, LOAD.depth, "#b98755");
       }
     }
 
@@ -607,7 +632,6 @@
       });
 
       buildTruck(ZONE_CENTERS[4], 13.8, { raised: true, loaded: true, charging: false });
-      buildTruck(-.82, 14.95, { raised: false, loaded: false, charging: true });
     }
 
     function normalize(vector) {
@@ -661,10 +685,16 @@
     const colorBuffer = gl.createBuffer();
     const operatorPositionBuffer = gl.createBuffer();
     const operatorColorBuffer = gl.createBuffer();
-    if (!positionBuffer || !colorBuffer || !operatorPositionBuffer || !operatorColorBuffer) {
+    const vehiclePositionBuffer = gl.createBuffer();
+    const vehicleColorBuffer = gl.createBuffer();
+    if (!positionBuffer || !colorBuffer || !operatorPositionBuffer || !operatorColorBuffer || !vehiclePositionBuffer || !vehicleColorBuffer) {
       throw new Error("Unable to create warehouse geometry buffers.");
     }
     buildScene();
+    buildTruck(0, 0, { raised: false, loaded: false, charging: true },
+      (x, y, z, width, height, depth, color) =>
+        addBoxTo(vehiclePositions, vehicleColors, x, y, z, width, height, depth, color)
+    );
     buildOperator();
     gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
@@ -674,6 +704,10 @@
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(operatorPositions), gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, operatorColorBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(operatorColors), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vehiclePositionBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vehiclePositions), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vehicleColorBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vehicleColors), gl.STATIC_DRAW);
 
     const positionLocation = gl.getAttribLocation(program, "aPosition");
     const colorLocation = gl.getAttribLocation(program, "aColor");
@@ -688,8 +722,26 @@
     const operator = { x: ZONE_CENTERS[0], z: 8, yaw: 0 };
     const orbit = { yaw: 0, pitch: .62, distance: 6.8 };
     const keys = new Set();
+    const interactionChip = document.getElementById("interaction-chip");
+    const truckState = document.getElementById("truck-02-state");
+    const truckActivity = document.getElementById("truck-02-activity");
+    const controlMode = document.getElementById("control-mode");
+    const driveControls = document.getElementById("drive-controls");
+    const sceneCaption = document.getElementById("scene-caption");
     let walkPhase = 0;
     let walking = false;
+
+    function isNearVehicle() {
+      return Math.hypot(operator.x - vehicle.x, operator.z - vehicle.z) <= 2.2;
+    }
+
+    function updateInteractionChip() {
+      const nearVehicle = !vehicle.operating && isNearVehicle();
+      interactionChip.hidden = !nearVehicle;
+      if (nearVehicle) {
+        interactionChip.textContent = vehicle.plugged ? "Press P to unplug" : "Press O to operate";
+      }
+    }
 
     function collides(x, z) {
       if (x < FLOOR_MIN_X + .3 || x > FLOOR_MAX_X - .3 || z < .25 || z > 17.75) return true;
@@ -702,10 +754,49 @@
           }
         }
       }
-      for (const [truckX, truckZ] of [[ZONE_CENTERS[4], 13.8], [-.82, 14.95]]) {
+      for (const [truckX, truckZ] of [[ZONE_CENTERS[4], 13.8], [vehicle.x, vehicle.z]]) {
         if (Math.abs(x - truckX) < .75 && Math.abs(z - truckZ) < .8) return true;
       }
       return false;
+    }
+
+    function vehicleCollides(x, z, yaw) {
+      const cosine = Math.cos(yaw);
+      const sine = Math.sin(yaw);
+      const centerX = x + .5 * cosine;
+      const centerZ = z - .5 * sine;
+      const halfWidthX = .9 * Math.abs(cosine) + .53 * Math.abs(sine);
+      const halfWidthZ = .9 * Math.abs(sine) + .53 * Math.abs(cosine);
+      if (
+        centerX - halfWidthX < FLOOR_MIN_X + .1 ||
+        centerX + halfWidthX > FLOOR_MAX_X - .1 ||
+        centerZ - halfWidthZ < .1 ||
+        centerZ + halfWidthZ > 17.9
+      ) return true;
+
+      for (const center of ZONE_CENTERS) {
+        for (const bankSide of [0, 1]) {
+          const rackX = center + (bankSide ? RACK_OFFSET : -RACK_OFFSET);
+          const depthDirection = bankSide ? 1 : -1;
+          const rowX = [rackX, rackX + depthDirection * LOAD.palletWidth];
+          const rackMinX = Math.min(...rowX) - .08;
+          const rackMaxX = Math.max(...rowX) + RACK_WIDTH + .08;
+          if (
+            centerX + halfWidthX > rackMinX &&
+            centerX - halfWidthX < rackMaxX &&
+            centerZ + halfWidthZ > 3.03 &&
+            centerZ - halfWidthZ < 14.67
+          ) return true;
+        }
+      }
+
+      const staticTruckX = ZONE_CENTERS[4];
+      return (
+        centerX + halfWidthX > staticTruckX - .4 &&
+        centerX - halfWidthX < staticTruckX + 1.4 &&
+        centerZ + halfWidthZ > 13.27 &&
+        centerZ - halfWidthZ < 14.33
+      );
     }
 
     function resize() {
@@ -720,8 +811,26 @@
     }
 
     function update(delta) {
+      const step = Math.min(delta, .05);
+      if (vehicle.operating) {
+        const steering = (keys.has("KeyA") ? 1 : 0) - (keys.has("KeyD") ? 1 : 0);
+        const driveDirection = (keys.has("KeyW") ? 1 : 0) - (keys.has("KeyS") ? 1 : 0);
+        if (steering && driveDirection) vehicle.yaw += steering * Math.sign(driveDirection) * step * 1.35;
+        if (driveDirection) {
+          const speed = 2.5 * step * driveDirection;
+          const nextX = vehicle.x + Math.cos(vehicle.yaw) * speed;
+          const nextZ = vehicle.z - Math.sin(vehicle.yaw) * speed;
+          if (!vehicleCollides(nextX, nextZ, vehicle.yaw)) {
+            vehicle.x = nextX;
+            vehicle.z = nextZ;
+          }
+        }
+        walking = false;
+        return;
+      }
+
       const forward = [Math.sin(orbit.yaw), Math.cos(orbit.yaw)];
-      const right = [Math.cos(orbit.yaw), -Math.sin(orbit.yaw)];
+      const right = [-Math.cos(orbit.yaw), Math.sin(orbit.yaw)];
       let moveX = 0;
       let moveZ = 0;
       if (keys.has("KeyW")) { moveX += forward[0]; moveZ += forward[1]; }
@@ -733,7 +842,7 @@
         walking = false;
         return;
       }
-      const distance = Math.min(delta, .05) * 3.1 / magnitude;
+      const distance = step * 3.1 / magnitude;
       const previousX = operator.x;
       const previousZ = operator.z;
       const nextX = operator.x + moveX * distance;
@@ -767,6 +876,26 @@
     canvas.addEventListener("pointerup", () => { dragging = false; });
     canvas.addEventListener("pointercancel", () => { dragging = false; });
     window.addEventListener("keydown", event => {
+      if (event.code === "KeyP" && !event.repeat && !vehicle.operating && vehicle.plugged && isNearVehicle()) {
+        vehicle.plugged = false;
+        truckState.textContent = "UNPLUGGED";
+        truckActivity.textContent = "At charge bay";
+        updateInteractionChip();
+        event.preventDefault();
+        return;
+      }
+      if (event.code === "KeyO" && !event.repeat && !vehicle.operating && !vehicle.plugged && isNearVehicle()) {
+        vehicle.operating = true;
+        orbit.yaw = vehicle.yaw + Math.PI / 2;
+        truckState.textContent = "MANUAL · DRIVING";
+        truckActivity.textContent = "Operator control";
+        controlMode.textContent = "TRUCK VIEW";
+        driveControls.textContent = "W/S · drive · A/D · steer";
+        sceneCaption.textContent = "Driving DMR-02 · W/S drive · A/D steer";
+        updateInteractionChip();
+        event.preventDefault();
+        return;
+      }
       if (["KeyW", "KeyA", "KeyS", "KeyD"].includes(event.code)) {
         keys.add(event.code);
         event.preventDefault();
@@ -782,14 +911,17 @@
       const delta = previousFrame ? (time - previousFrame) / 1000 : 0;
       previousFrame = time;
       update(delta);
+      updateInteractionChip();
       resize();
-      buildOperator(walkPhase, walking);
-      const target = [operator.x, .92 * OPERATOR_SCALE, operator.z];
+      if (!vehicle.operating) buildOperator(walkPhase, walking);
+      const followTarget = vehicle.operating ? vehicle : operator;
+      const targetHeight = vehicle.operating ? .95 : .92 * OPERATOR_SCALE;
+      const target = [followTarget.x, targetHeight, followTarget.z];
       const horizontalDistance = orbit.distance * Math.cos(orbit.pitch);
       const eye = [
-        operator.x - Math.sin(orbit.yaw) * horizontalDistance,
+        followTarget.x - Math.sin(orbit.yaw) * horizontalDistance,
         target[1] + orbit.distance * Math.sin(orbit.pitch),
-        operator.z - Math.cos(orbit.yaw) * horizontalDistance
+        followTarget.z - Math.cos(orbit.yaw) * horizontalDistance
       ];
       const projection = perspective(Math.PI / 3, canvas.width / canvas.height, .08, 100);
       const viewProjection = multiply(projection, lookAt(eye, target));
@@ -804,22 +936,39 @@
       gl.vertexAttribPointer(colorLocation, 3, gl.FLOAT, false, 0, 0);
       gl.drawArrays(gl.TRIANGLES, 0, positions.length / 3);
 
-      const cosine = Math.cos(operator.yaw);
-      const sine = Math.sin(operator.yaw);
-      const operatorModel = new Float32Array([
-        cosine * OPERATOR_SCALE, 0, -sine * OPERATOR_SCALE, 0,
-        0, OPERATOR_SCALE, 0, 0,
-        sine * OPERATOR_SCALE, 0, cosine * OPERATOR_SCALE, 0,
-        operator.x, 0, operator.z, 1
+      const vehicleCosine = Math.cos(vehicle.yaw);
+      const vehicleSine = Math.sin(vehicle.yaw);
+      const vehicleModel = new Float32Array([
+        vehicleCosine, 0, -vehicleSine, 0,
+        0, 1, 0, 0,
+        vehicleSine, 0, vehicleCosine, 0,
+        vehicle.x, 0, vehicle.z, 1
       ]);
-      gl.uniformMatrix4fv(modelLocation, false, operatorModel);
-      gl.bindBuffer(gl.ARRAY_BUFFER, operatorPositionBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(operatorPositions), gl.DYNAMIC_DRAW);
+      gl.uniformMatrix4fv(modelLocation, false, vehicleModel);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vehiclePositionBuffer);
       gl.vertexAttribPointer(positionLocation, 3, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, operatorColorBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(operatorColors), gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vehicleColorBuffer);
       gl.vertexAttribPointer(colorLocation, 3, gl.FLOAT, false, 0, 0);
-      gl.drawArrays(gl.TRIANGLES, 0, operatorPositions.length / 3);
+      gl.drawArrays(gl.TRIANGLES, 0, vehiclePositions.length / 3);
+
+      if (!vehicle.operating) {
+        const cosine = Math.cos(operator.yaw);
+        const sine = Math.sin(operator.yaw);
+        const operatorModel = new Float32Array([
+          cosine * OPERATOR_SCALE, 0, -sine * OPERATOR_SCALE, 0,
+          0, OPERATOR_SCALE, 0, 0,
+          sine * OPERATOR_SCALE, 0, cosine * OPERATOR_SCALE, 0,
+          operator.x, 0, operator.z, 1
+        ]);
+        gl.uniformMatrix4fv(modelLocation, false, operatorModel);
+        gl.bindBuffer(gl.ARRAY_BUFFER, operatorPositionBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(operatorPositions), gl.DYNAMIC_DRAW);
+        gl.vertexAttribPointer(positionLocation, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, operatorColorBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(operatorColors), gl.DYNAMIC_DRAW);
+        gl.vertexAttribPointer(colorLocation, 3, gl.FLOAT, false, 0, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, operatorPositions.length / 3);
+      }
       requestAnimationFrame(render);
     }
     requestAnimationFrame(render);
